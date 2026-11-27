@@ -1,0 +1,3 @@
+create a new telemetry entry or something that i can get current rviz viewport params, which can be used for creating a separate fixed view of the robot arm operation state just like what i am seeing in the rviz gui. 
+
+those params will be able to rerender the current viewing state of rviz viewport, with lower resolution. can you also create a view that controlled by the rviz viewport params that i can cross check if you can do the headless rendering solely based on the params inspected from the rviz viewport.

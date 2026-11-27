@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<robot
+        xmlns:xacro="http://ros.org/wiki/xacro"
+        name="mg400">
+    <xacro:include filename="$(find mg400_description)/urdf/mg400.xacro" />
+    <xacro:include filename="$(find mg400_description)/urdf/tool/tcp.urdf.xacro" />
+    <xacro:include filename="$(find mg400_description)/urdf/tool/camera.urdf.xacro" />
+
+    <!-- arguments -->
+    <xacro:arg
+            name="prefix"
+            default="" />
+    <xacro:arg
+            name="use_arm"
+            default="True" />
+    <xacro:arg
+            name="workspace_visible"
+            default="false" />
+    <!-- sim=true adds the Gazebo joint controllers used by the teleop launch -->
+    <xacro:arg
+            name="sim"
+            default="false" />
+    <!-- tool=true adds the 80 mm probe and the wrist camera.  Off by default so
+         the plain description stays the stock MG400 for RViz-only use. -->
+    <xacro:arg
+            name="tool"
+            default="false" />
+
+    <!-- Gazebo enforces the joint effort/velocity limits, so the sim build
+         needs non-zero values; the hardware description keeps the 0 defaults. -->
+    <xacro:property
+            name="joint_effort"
+            value="0.0" />
+    <xacro:property
+            name="joint_velocity"
+            value="0.0" />
+    <xacro:if value="$(arg sim)">
+        <xacro:property
+                name="joint_effort"
+                value="20.0" />
+        <xacro:property
+                name="joint_velocity"
+                value="3.14" />
+    </xacro:if>
+
+    <!-- links -->
+    <link name="$(arg prefix)arm_frame_link_offset" />
+
+    <xacro:mg400
+            parent="$(arg prefix)arm_frame_link_offset"
+            prefix="$(arg prefix)"
+            workspace_visible="$(arg workspace_visible)"
+            effort="${joint_effort}"
+            velocity="${joint_velocity}">
+        <origin
+                xyz="0 0 0"
+                rpy="0 0 0" />
+    </xacro:mg400>
+
+    <xacro:if value="$(arg tool)">
+        <!-- TCP: 80 mm rod + mg400_tcp frame at its tip -->
+        <xacro:mg400_tool
+                parent="$(arg prefix)mg400_end_effector_flange"
+                prefix="$(arg prefix)" />
+
+        <!-- wrist camera beside the rod, looking down the tool axis -->
+        <xacro:mg400_wrist_camera
+                parent="$(arg prefix)mg400_tool0"
+                prefix="$(arg prefix)" />
+    </xacro:if>
+
+    <!--
+      Gazebo joint position controllers.  One plugin per revolute joint; each
+      listens on its own gz topic so an external node can drive the simulated
+      arm from /joint_states (see joint_state_to_gz in mg400_bringup).
+      Only present when the description is generated with sim:=true.
+    -->
+    <xacro:if value="$(arg sim)">
+        <!-- Pin the base to the world.  The world has gravity disabled, so
+             without this the model is a free body: every joint torque also
+             pushes the chassis, and the whole robot slowly tumbles instead of
+             the arm moving on its own. -->
+        <link name="world" />
+        <joint name="world_to_base" type="fixed">
+            <parent link="world" />
+            <child link="$(arg prefix)arm_frame_link_offset" />
+        </joint>
+
+        <xacro:macro name="sim_joint_controller" params="jname">
+            <plugin
+                    filename="gz-sim-joint-position-controller-system"
+                    name="gz::sim::systems::JointPositionController">
+                <joint_name>$(arg prefix)${jname}</joint_name>
+                <topic>/$(arg prefix)mg400/joint_cmd/${jname}</topic>
+                <p_gain>400.0</p_gain>
+                <d_gain>40.0</d_gain>
+                <i_gain>0.0</i_gain>
+                <cmd_max>200.0</cmd_max>
+                <cmd_min>-200.0</cmd_min>
+            </plugin>
+        </xacro:macro>
+        <gazebo>
+            <!-- Actual joint positions, bridged back to /joint_states so the
+                 RViz model and the rendered camera share one pose source. -->
+            <plugin
+                    filename="gz-sim-joint-state-publisher-system"
+                    name="gz::sim::systems::JointStatePublisher">
+                <update_rate>50</update_rate>
+            </plugin>
+            <xacro:sim_joint_controller jname="mg400_j1" />
+            <xacro:sim_joint_controller jname="mg400_j2_1" />
+            <xacro:sim_joint_controller jname="mg400_j2_2" />
+            <xacro:sim_joint_controller jname="mg400_j3_1" />
+            <xacro:sim_joint_controller jname="mg400_j3_2" />
+            <xacro:sim_joint_controller jname="mg400_j4_1" />
+            <xacro:sim_joint_controller jname="mg400_j4_2" />
+            <xacro:sim_joint_controller jname="mg400_j5" />
+        </gazebo>
+    </xacro:if>
+</robot>

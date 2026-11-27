@@ -1,0 +1,170 @@
+<?xml version="1.0"?>
+<!--
+  Wrist camera for the Dobot MG400, mounted beside the probe and looking
+  down the tool axis (-Z of mg400_tool0), i.e. at whatever the TCP is
+  touching.
+
+  Frame conventions:
+    mg400_camera_link          +X = viewing direction (down the rod),
+                               +Y = left, +Z = up  (ROS camera_link)
+    mg400_camera_optical_frame +Z = viewing direction, +X = right, +Y = down
+                               (REP-103), parent of the image topics
+
+  The <gazebo> rgbd_camera block is inert under plain RViz and becomes the
+  sensor once the robot is spawned in Gazebo (ros_gz).
+-->
+<robot xmlns:xacro="http://ros.org/wiki/xacro">
+
+  <xacro:macro name="mg400_wrist_camera"
+               params="parent prefix:='' x_offset:=0.022 z_offset:=-0.045
+                       fov:=1.5708 width:=640 height:=480 rate:=30
+                       topic:='camera' camera_mass:=0.030">
+
+    <!-- optical centre sits on the lens front face -->
+    <joint name="${prefix}mg400_camera_joint" type="fixed">
+      <parent link="${parent}" />
+      <child link="${prefix}mg400_camera_link" />
+      <origin xyz="${x_offset} 0 ${z_offset}" rpy="0 ${pi / 2.0} ${pi / 2.0}" />
+    </joint>
+
+    <link name="${prefix}mg400_camera_link">
+      <inertial>
+        <origin xyz="-0.014 0 0" rpy="0 0 0" />
+        <mass value="${camera_mass}" />
+        <!-- 20 x 24 x 20 mm box -->
+        <inertia
+            ixx="${camera_mass * (0.024 * 0.024 + 0.020 * 0.020) / 12.0}"
+            ixy="0.0" ixz="0.0"
+            iyy="${camera_mass * (0.020 * 0.020 + 0.020 * 0.020) / 12.0}"
+            iyz="0.0"
+            izz="${camera_mass * (0.020 * 0.020 + 0.024 * 0.024) / 12.0}" />
+      </inertial>
+
+      <!-- housing, behind the lens along -X -->
+      <visual>
+        <origin xyz="-0.014 0 0" rpy="0 0 0" />
+        <geometry>
+          <box size="0.020 0.024 0.020" />
+        </geometry>
+        <material name="mg400_camera_blue">
+          <color rgba="0.15 0.28 0.55 1.0" />
+        </material>
+      </visual>
+
+      <!-- lens barrel, axis along the viewing direction -->
+      <visual>
+        <origin xyz="-0.001 0 0" rpy="0 ${pi / 2.0} 0" />
+        <geometry>
+          <cylinder radius="0.005" length="0.006" />
+        </geometry>
+        <material name="mg400_camera_lens">
+          <color rgba="0.05 0.05 0.07 1.0" />
+        </material>
+      </visual>
+
+      <collision>
+        <origin xyz="-0.012 0 0" rpy="0 0 0" />
+        <geometry>
+          <box size="0.032 0.024 0.020" />
+        </geometry>
+      </collision>
+    </link>
+
+    <!-- bracket: foot on the tool plate, mast between probe and camera,
+         pad bolted to the camera body.  Link frame = tool0 frame. -->
+    <joint name="${prefix}mg400_camera_bracket_joint" type="fixed">
+      <parent link="${prefix}mg400_tool0" />
+      <child link="${prefix}mg400_camera_bracket" />
+      <origin xyz="0 0 0" rpy="0 0 0" />
+    </joint>
+    <link name="${prefix}mg400_camera_bracket">
+      <inertial>
+        <origin xyz="0.008 0 -0.030" rpy="0 0 0" />
+        <mass value="0.012" />
+        <inertia ixx="3.4e-7" ixy="0.0" ixz="0.0"
+                 iyy="3.4e-7" iyz="0.0" izz="2.6e-8" />
+      </inertial>
+
+      <!-- foot: 12 x 20 x 4 mm pad on the tool plate -->
+      <visual>
+        <origin xyz="0.010 0 -0.002" rpy="0 0 0" />
+        <geometry><box size="0.012 0.020 0.004" /></geometry>
+        <material name="mg400_bracket_grey">
+          <color rgba="0.45 0.47 0.50 1.0" />
+        </material>
+      </visual>
+
+      <!-- mast: 6 x 10 x 54 mm, ends 22 mm above the TCP -->
+      <visual>
+        <origin xyz="0.007 0 -0.027" rpy="0 0 0" />
+        <geometry><box size="0.006 0.010 0.046" /></geometry>
+        <material name="mg400_bracket_grey">
+          <color rgba="0.45 0.47 0.50 1.0" />
+        </material>
+      </visual>
+
+      <!-- pad bolted to the camera body -->
+      <visual>
+        <origin xyz="0.012 0 -0.031" rpy="0 0 0" />
+        <geometry><box size="0.006 0.012 0.010" /></geometry>
+        <material name="mg400_bracket_grey">
+          <color rgba="0.45 0.47 0.50 1.0" />
+        </material>
+      </visual>
+
+      <collision>
+        <origin xyz="0.010 0 -0.002" rpy="0 0 0" />
+        <geometry><box size="0.012 0.020 0.004" /></geometry>
+      </collision>
+      <collision>
+        <origin xyz="0.007 0 -0.027" rpy="0 0 0" />
+        <geometry><box size="0.006 0.010 0.046" /></geometry>
+      </collision>
+      <collision>
+        <origin xyz="0.012 0 -0.031" rpy="0 0 0" />
+        <geometry><box size="0.006 0.012 0.010" /></geometry>
+      </collision>
+    </link>
+
+    <gazebo reference="${prefix}mg400_camera_bracket">
+      <material>Gazebo/Grey</material>
+    </gazebo>
+
+    <!-- REP-103 optical frame for image/point-cloud messages -->
+    <joint name="${prefix}mg400_camera_optical_joint" type="fixed">
+      <parent link="${prefix}mg400_camera_link" />
+      <child link="${prefix}mg400_camera_optical_frame" />
+      <origin xyz="0 0 0" rpy="${-pi / 2.0} 0 ${-pi / 2.0}" />
+    </joint>
+    <link name="${prefix}mg400_camera_optical_frame" />
+
+    <gazebo reference="${prefix}mg400_camera_link">
+      <material>Gazebo/DarkGrey</material>
+      <sensor name="${prefix}mg400_wrist_camera" type="rgbd_camera">
+        <always_on>true</always_on>
+        <update_rate>${rate}</update_rate>
+        <visualize>false</visualize>
+        <topic>${topic}</topic>
+        <gz_frame_id>${prefix}mg400_camera_optical_frame</gz_frame_id>
+        <camera>
+          <horizontal_fov>${fov}</horizontal_fov>
+          <image>
+            <width>${width}</width>
+            <height>${height}</height>
+            <format>R8G8B8</format>
+          </image>
+          <clip>
+            <near>0.01</near>
+            <far>5.0</far>
+          </clip>
+          <noise>
+            <type>gaussian</type>
+            <mean>0.0</mean>
+            <stddev>0.0</stddev>
+          </noise>
+        </camera>
+      </sensor>
+    </gazebo>
+
+  </xacro:macro>
+</robot>

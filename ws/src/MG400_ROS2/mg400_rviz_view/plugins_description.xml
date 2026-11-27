@@ -1,0 +1,10 @@
+<library path="mg400_rviz_view">
+  <class
+    name="mg400_rviz_view/ViewPublisherPanel"
+    type="mg400_rviz_view::ViewPublisherPanel"
+    base_class_type="rviz_common::Panel">
+    <description>
+      Publishes the current RViz camera pose, projection and viewport size on /rviz_view.
+    </description>
+  </class>
+</library>
